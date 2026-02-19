@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>목업 — 물류팀 CS 문의 알림</title>
+<style>
+  @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+  :root{--bg:#f5f5f5;--white:#fff;--border:#ddd;--border-light:#eee;--text:#333;--text-sub:#666;--text-light:#999;--red:#e74c3c;--red-bg:#fff5f5;--blue:#2d7ff9;--blue-bg:#e8f0fe;--green:#2ecc71;--header-bg:#f8f8f8;--sidebar-bg:#1e2a3a}
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Pretendard',-apple-system,'Malgun Gothic',sans-serif;background:var(--bg);color:var(--text);font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased}
+
+  /* NAV TABS */
+  .nav-tabs{display:flex;background:#2c2c2c;padding:0 20px;gap:2px}
+  .nav-tab{padding:12px 24px;font-size:13px;font-weight:600;color:#aaa;border:none;background:transparent;cursor:pointer;border-bottom:2px solid transparent;font-family:inherit;transition:.15s}
+  .nav-tab:hover{color:#ddd}.nav-tab.active{color:#fff;border-bottom-color:#fff}
+  .panel{display:none}.panel.active{display:block}
+
+  /* COMMON TABLE & TOOLBAR */
+  .listing-header{background:var(--white);border-bottom:1px solid var(--border);padding:14px 20px;display:flex;align-items:center;justify-content:space-between}
+  .listing-title{font-size:15px;font-weight:700}
+  .listing-toolbar{background:var(--white);padding:10px 20px;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .toolbar-select{padding:5px 10px;border:1px solid var(--border);border-radius:3px;font-size:12px;font-family:inherit;background:var(--white)}
+  .toolbar-btn{padding:5px 14px;border:1px solid var(--border);border-radius:3px;font-size:12px;font-family:inherit;background:var(--white);cursor:pointer;color:var(--text-sub)}
+  .toolbar-btn:hover{background:#f5f5f5}
+  .toolbar-btn.inquiry-filter{border-color:var(--red);color:var(--red);background:var(--red-bg);font-weight:600}
+  .toolbar-btn.inquiry-filter .dot-mini{display:inline-block;width:6px;height:6px;background:var(--red);border-radius:50%;margin-right:4px;vertical-align:middle;animation:blink 1.8s infinite}
+  .count-label{font-size:12px;color:var(--text-light);margin-left:auto}
+
+  .order-table-wrap{overflow-x:auto;background:var(--white)}
+  .order-table{width:100%;min-width:1100px;border-collapse:collapse;font-size:12px}
+  .order-table thead{position:sticky;top:0;z-index:2}
+  .order-table th{background:var(--header-bg);border:1px solid var(--border);padding:8px 6px;font-weight:600;color:var(--text-sub);text-align:center;font-size:11px;white-space:nowrap}
+  .order-table td{border:1px solid var(--border-light);padding:8px 6px;text-align:center;vertical-align:middle;font-size:12px;white-space:nowrap}
+  .order-table tbody tr:hover td{background:#fafafa}
+  .order-table tbody tr.has-dot td{background:#fffafa}
+  .order-table tbody tr.has-dot:hover td{background:#fff2f2}
+
+  .no-cell{display:inline-flex;align-items:center;gap:6px}
+  .red-dot{width:8px;height:8px;background:var(--red);border-radius:50%;flex-shrink:0;animation:blink 1.8s infinite}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+  .order-link{color:var(--blue);text-decoration:underline;cursor:pointer;font-weight:500}
+  .product-img{width:40px;height:40px;background:#f0f0f0;border-radius:4px;display:inline-block}
+  .text-left{text-align:left!important}
+  .status-tag{display:inline-block;padding:2px 8px;border-radius:3px;font-size:11px;font-weight:600}
+  .st-pending{background:#fff4e5;color:#e67e00}
+  .st-inspect{background:#f3f0ff;color:#7c3aed}
+  .st-shipping{background:var(--blue-bg);color:var(--blue)}
+  .st-done{background:#e8f7ef;color:var(--green)}
+
+  .annotation-badge{position:absolute;left:-4px;top:-28px;background:#ffe066;color:#333;font-size:10px;font-weight:700;padding:2px 8px;border-radius:3px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.12);z-index:10}
+  .annotation-badge::after{content:'';position:absolute;bottom:-5px;left:12px;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:5px solid #ffe066}
+  .annotation-inline{background:#ffe066;color:#333;font-size:10px;font-weight:700;padding:2px 8px;border-radius:3px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.08);margin-left:8px}
+
+  /* DETAIL */
+  .detail-page{background:var(--white);min-height:calc(100vh - 44px)}
+  .detail-titlebar{text-align:center;padding:10px;background:var(--header-bg);border-bottom:1px solid var(--border);font-size:14px;font-weight:700}
+  .detail-url-bar{background:#f2f2f2;padding:6px 16px;font-size:11px;color:var(--text-light);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+  .detail-url-bar .url-text{background:var(--white);border:1px solid var(--border);border-radius:4px;padding:3px 10px;flex:1;font-family:monospace;font-size:11px;color:var(--text-sub)}
+  .detail-body{padding:20px;max-width:1200px}
+  .detail-body h2{font-size:18px;font-weight:700;margin-bottom:12px}
+  .detail-info-line{font-size:13px;color:var(--text-sub);margin-bottom:16px}
+  .detail-table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px}
+  .detail-table th{background:var(--header-bg);border:1px solid var(--border);padding:6px 8px;font-weight:600;text-align:center;font-size:11px}
+  .detail-table td{border:1px solid var(--border-light);padding:8px;text-align:center;vertical-align:middle}
+  .detail-section{margin-bottom:24px}
+  .detail-section-title{font-size:14px;font-weight:700;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+  .detail-kv-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;font-size:13px}
+  .detail-kv{display:flex;gap:8px;padding:4px 0}
+  .detail-kv .k{color:var(--text-light);min-width:100px;flex-shrink:0}
+  .detail-kv .v{font-weight:500}
+  .detail-actions{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+  .action-btn{padding:5px 12px;border:1px solid var(--border);border-radius:3px;font-size:12px;font-family:inherit;background:var(--white);cursor:pointer;color:var(--text-sub)}
+  .sep{height:1px;background:var(--border);margin:16px 0}
+
+  /* INQUIRY */
+  .inquiry-section{border:2px solid var(--red);border-radius:6px;overflow:hidden;margin-top:24px}
+  .inquiry-section.no-inquiry{border-color:var(--border)}
+  .inquiry-section-header{background:var(--red-bg);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #fdd}
+  .inquiry-section.no-inquiry .inquiry-section-header{background:var(--header-bg);border-bottom-color:var(--border)}
+  .inquiry-section-title{font-size:13px;font-weight:700;color:var(--red);display:flex;align-items:center;gap:6px}
+  .inquiry-section.no-inquiry .inquiry-section-title{color:var(--text-sub)}
+  .dot-anim{width:8px;height:8px;background:var(--red);border-radius:50%;animation:blink 1.8s infinite}
+  .inquiry-status-tag{font-size:11px;font-weight:700;padding:2px 10px;border-radius:3px}
+  .tag-open{background:var(--red);color:var(--white)}
+  .tag-none{background:var(--border-light);color:var(--text-light)}
+  .inquiry-body{padding:16px;background:var(--white)}
+  .inquiry-msg{padding:10px 14px;border-radius:6px;margin-bottom:8px;line-height:1.65;font-size:13px}
+  .inquiry-msg.from-cs{background:#fff0f0;border-left:3px solid var(--red)}
+  .inquiry-msg.from-logistics{background:var(--blue-bg);border-left:3px solid var(--blue)}
+  .inquiry-msg-meta{font-size:11px;color:var(--text-light);font-weight:600;margin-bottom:3px}
+  .role-cs{color:var(--red)}.role-log{color:var(--blue)}
+  .inquiry-input-row{display:flex;gap:8px;align-items:flex-start}
+  .inquiry-textarea{flex:1;border:1px solid var(--border);border-radius:4px;padding:8px 12px;font-size:13px;font-family:inherit;resize:none;height:38px;outline:none}
+  .inquiry-textarea:focus{border-color:var(--blue)}
+  .inquiry-textarea::placeholder{color:#bbb}
+  .btn-send{padding:8px 18px;border:none;border-radius:4px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap}
+  .btn-send-reply{background:var(--blue);color:var(--white)}
+  .btn-send-inquiry{background:var(--red);color:var(--white)}
+  .btn-resolve{padding:8px 18px;border:1px solid var(--green);border-radius:4px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;background:var(--green);color:var(--white);white-space:nowrap}
+  .inquiry-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+  .callout{background:#ffe066;color:#333;font-size:11px;font-weight:700;padding:4px 10px;border-radius:4px;display:inline-block;margin-bottom:8px;box-shadow:0 2px 6px rgba(0,0,0,.1)}
+  .callout-section{border:2px dashed #ffe066;border-radius:8px;padding:4px;margin-bottom:4px}
+  .inquiry-history-toggle{font-size:12px;color:var(--text-light);cursor:pointer;padding:6px 0;border:none;background:none;font-family:inherit;text-decoration:underline}
+
+  /* ========================= */
+  /* RESALE HUB LAYOUT (목업 D) */
+  /* ========================= */
+  .rh-layout{display:flex;min-height:calc(100vh - 44px)}
+  .rh-sidebar{width:160px;background:var(--sidebar-bg);color:#ccc;flex-shrink:0;padding-top:12px}
+  .rh-logo{padding:8px 16px 16px;font-size:14px;font-weight:800;color:#fff;border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:8px}
+  .rh-logo span{color:#4dabf7;font-weight:400;font-size:12px;margin-left:4px}
+  .rh-nav-group{padding:8px 0}
+  .rh-nav-label{font-size:10px;font-weight:700;color:#667;text-transform:uppercase;letter-spacing:.5px;padding:4px 16px 4px}
+  .rh-nav-item{display:block;padding:7px 16px;font-size:12px;color:#99a;cursor:pointer;text-decoration:none;transition:.15s;position:relative}
+  .rh-nav-item:hover{color:#fff;background:rgba(255,255,255,.05)}
+  .rh-nav-item.active{color:#fff;background:#2d7ff9;border-radius:0}
+  .rh-nav-badge{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:var(--red);color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:8px;animation:blink 1.8s infinite}
+
+  .rh-main{flex:1;background:#f0f2f5;overflow-y:auto}
+  .rh-topbar{background:var(--white);border-bottom:1px solid var(--border);padding:10px 24px;display:flex;align-items:center;justify-content:flex-end;font-size:12px;color:var(--text-light)}
+  .rh-content{padding:24px}
+  .rh-page-title{font-size:18px;font-weight:700;margin-bottom:20px}
+
+  /* Search filter area */
+  .rh-filter-box{background:var(--white);border-radius:6px;padding:20px 24px;margin-bottom:20px;border:1px solid var(--border)}
+  .rh-filter-grid{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px 16px;margin-bottom:14px}
+  .rh-filter-field label{display:block;font-size:11px;font-weight:600;color:var(--text-sub);margin-bottom:4px}
+  .rh-filter-field input,.rh-filter-field select{width:100%;padding:6px 10px;border:1px solid var(--border);border-radius:4px;font-size:12px;font-family:inherit;background:var(--white);color:var(--text)}
+  .rh-filter-field input::placeholder{color:#bbb}
+  .rh-filter-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+  .rh-btn{padding:7px 24px;border-radius:4px;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;border:1px solid var(--border)}
+  .rh-btn-reset{background:var(--white);color:var(--text-sub)}
+  .rh-btn-search{background:var(--text);color:var(--white);border-color:var(--text)}
+
+  /* Result toolbar */
+  .rh-result-toolbar{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+  .rh-result-count{font-size:13px;font-weight:600}
+  .rh-result-toolbar .toolbar-btn{font-size:11px;padding:4px 12px}
+</style>
+</head>
+<body>
+
+<div class="nav-tabs">
+  <button class="nav-tab active" onclick="showPanel('listing')">목업 A — 주문현황 리스팅</button>
+  <button class="nav-tab" onclick="showPanel('detail-cs')">목업 B — 주문상세 (CS 뷰)</button>
+  <button class="nav-tab" onclick="showPanel('detail-log')">목업 C — 주문상세 (물류팀 뷰)</button>
+  <button class="nav-tab" onclick="showPanel('resale')">목업 D — 감정서비스 주문관리</button>
+</div>
+
+
+<!-- ======================== -->
+<!-- PANEL A: 주문현황 리스팅  -->
+<!-- ======================== -->
+<div class="panel active" id="panel-listing">
+  <div class="listing-header"><div class="listing-title">주문현황</div></div>
+  <div class="listing-toolbar">
+    <select class="toolbar-select"><option>전체</option></select>
+    <button class="toolbar-btn">엑셀 다운로드</button>
+    <button class="toolbar-btn">일괄 상태 변경</button>
+    <button class="toolbar-btn inquiry-filter"><span class="dot-mini"></span>미답변 문의만 보기 (3)</button>
+    <span class="annotation-inline">← NEW</span>
+    <span class="count-label">1,247건</span>
+  </div>
+  <div class="order-table-wrap">
+    <table class="order-table">
+      <thead>
+        <tr>
+          <th style="width:30px"><input type="checkbox"></th>
+          <th style="width:60px">No</th>
+          <th>주문번호</th>
+          <th>주문일시</th>
+          <th>주문자</th>
+          <th>연락처</th>
+          <th style="min-width:50px"></th>
+          <th style="min-width:220px">상품명</th>
+          <th>옵션</th>
+          <th>수량</th>
+          <th>상품금액</th>
+          <th>결제금액</th>
+          <th>결제방법</th>
+          <th>배송상태</th>
+          <th>송장번호</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="has-dot" style="cursor:pointer">
+          <td><input type="checkbox"></td>
+          <td><div class="no-cell" style="position:relative"><span class="annotation-badge">← 빨간 닷</span><span class="red-dot"></span> 1</div></td>
+          <td><span class="order-link">ORD-20260212-0041</span></td>
+          <td>2026-02-12<br>10:30</td>
+          <td>홍길동</td>
+          <td>010-****-1234</td>
+          <td><div class="product-img"></div></td>
+          <td class="text-left" style="min-width:220px;white-space:normal;font-size:11px;line-height:1.5">브랜드A 미니 숄더백 블랙 레더</td>
+          <td>one size</td>
+          <td>1</td>
+          <td>1,250,000</td>
+          <td>1,180,000</td>
+          <td>카드</td>
+          <td><span class="status-tag st-pending">준비중</span></td>
+          <td>—</td>
+        </tr>
+        <tr class="has-dot" style="cursor:pointer">
+          <td><input type="checkbox"></td>
+          <td><div class="no-cell"><span class="red-dot"></span> 2</div></td>
+          <td><span class="order-link">ORD-20260212-0038</span></td>
+          <td>2026-02-12<br>09:55</td>
+          <td>김철수</td>
+          <td>010-****-5678</td>
+          <td><div class="product-img"></div></td>
+          <td class="text-left" style="min-width:220px;white-space:normal;font-size:11px;line-height:1.5">브랜드B 레더 미니 크로스백 네이비</td>
+          <td>ONE SIZE</td>
+          <td>1</td>
+          <td>980,000</td>
+          <td>920,000</td>
+          <td>계좌이체</td>
+          <td><span class="status-tag st-pending">준비중</span></td>
+          <td>—</td>
+        </tr>
+        <tr class="has-dot" style="cursor:pointer">
+          <td><input type="checkbox"></td>
+          <td><div class="no-cell"><span class="red-dot"></span> 3</div></td>
+          <td><span class="order-link">ORD-20260211-0115</span></td>
+          <td>2026-02-11<br>16:20</td>
+          <td>이영희</td>
+          <td>010-****-9012</td>
+          <td><div class="product-img"></div></td>
+          <td class="text-left" style="min-width:220px;white-space:normal;font-size:11px;line-height:1.5">브랜드C 체크 패턴 울 머플러 베이지</td>
+          <td>one size</td>
+          <td>1</td>
+          <td>650,000</td>
+          <td>612,000</td>
+          <td>카드</td>
+          <td><span class="status-tag st-shipping">배송중</span></td>
+          <td>1234567890</td>
+        </tr>
+        <tr>
+          <td><input type="checkbox"></td>
+          <td>4</td>
+          <td><span class="order-link">ORD-20260211-0102</span></td>
+          <td>2026-02-11<br>14:10</td>
+          <td>박수진</td>
+          <td>010-****-3456</td>
+          <td><div class="product-img"></div></td>
+          <td class="text-left" style="min-width:220px;white-space:normal;font-size:11px;line-height:1.5">브랜드D 스니커즈 화이트/블랙</td>
+          <td>275</td>
+          <td>1</td>
+          <td>1,100,000</td>
+          <td>1,035,000</td>
+          <td>카드</td>
+          <td><span class="status-tag st-done">배송완료</span></td>
+          <td>9876543210</td>
+        </tr>
+        <tr>
+          <td><input type="checkbox"></td>
+          <td>5</td>
+          <td><span class="order-link">ORD-20260211-0098</span></td>
+          <td>2026-02-11<br>11:05</td>
+          <td>정민호</td>
+          <td>010-****-7890</td>
+          <td><div class="product-img"></div></td>
+          <td class="text-left" style="min-width:220px;white-space:normal;font-size:11px;line-height:1.5">브랜드E 숏 다운 재킷 블랙</td>
+          <td>M</td>
+          <td>1</td>
+          <td>2,350,000</td>
+          <td>2,210,000</td>
+          <td>계좌이체</td>
+          <td><span class="status-tag st-done">배송완료</span></td>
+          <td>5432109876</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+
+<!-- ======================== -->
+<!-- PANEL B: 주문상세 CS 뷰   -->
+<!-- ======================== -->
+<div class="panel" id="panel-detail-cs">
+  <div class="detail-page">
+    <div class="detail-titlebar">주문 상세</div>
+    <div class="detail-url-bar"><span>🔍</span><span class="url-text">admin.example.com/orders/ORD-20260212-0041</span></div>
+    <div class="detail-body">
+      <h2>주문 상세</h2>
+      <div class="detail-info-line">주문번호 <strong>ORD-20260212-0041</strong> · 주문일 2026-02-12 10:30 · 결제일 2026-02-12 10:30</div>
+      <div class="detail-section">
+        <div class="detail-section-title">주문 상품</div>
+        <table class="detail-table">
+          <thead><tr><th><input type="checkbox"></th><th>상품번호</th><th>상품명</th><th>옵션</th><th>수량</th><th>상품금액</th><th>할인</th><th>결제금액</th></tr></thead>
+          <tbody><tr>
+            <td><input type="checkbox" checked></td>
+            <td style="font-size:11px">PRD-100001</td>
+            <td class="text-left" style="font-size:11px;white-space:normal;max-width:250px">브랜드A 미니 숄더백 블랙 레더</td>
+            <td>one size</td><td>1</td><td>1,250,000</td><td>-70,000</td><td>1,180,000</td>
+          </tr></tbody>
+        </table>
+      </div>
+      <div class="detail-actions">
+        <button class="action-btn">주문 취소</button>
+        <button class="action-btn">반품 접수</button>
+        <button class="action-btn">교환 접수</button>
+        <button class="action-btn">송장 등록</button>
+        <button class="action-btn">메모 추가</button>
+      </div>
+      <div class="sep"></div>
+      <div class="callout">NEW 영역 — CS팀이 문의를 보내는 곳 (문의 없는 초기 상태)</div>
+      <div class="callout-section">
+        <div class="inquiry-section no-inquiry">
+          <div class="inquiry-section-header">
+            <div class="inquiry-section-title">💬 물류팀 문의</div>
+            <span class="inquiry-status-tag tag-none">문의 없음</span>
+          </div>
+          <div class="inquiry-body">
+            <div style="color:var(--text-light);font-size:13px;margin-bottom:12px">물류팀에 확인이 필요한 사항을 문의하세요. 문의 등록 시 주문현황 리스팅에 빨간 닷이 표시됩니다.</div>
+            <div class="inquiry-input-row">
+              <textarea class="inquiry-textarea" placeholder="문의 내용을 입력하세요... (예: 검수 진행 상황 확인 부탁드려요)"></textarea>
+              <button class="btn-send btn-send-inquiry">문의 보내기</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="sep"></div>
+      <div class="detail-section">
+        <div class="detail-section-title">결제 정보</div>
+        <div class="detail-kv-grid">
+          <div class="detail-kv"><span class="k">상품합계</span><span class="v">1,250,000원</span></div>
+          <div class="detail-kv"><span class="k">할인</span><span class="v">-70,000원</span></div>
+          <div class="detail-kv"><span class="k">배송비</span><span class="v" style="color:var(--blue)">+ 0원</span></div>
+          <div class="detail-kv"><span class="k">최종 결제금액</span><span class="v" style="color:var(--red)">1,180,000원</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ======================== -->
+<!-- PANEL C: 주문상세 물류팀 뷰 -->
+<!-- ======================== -->
+<div class="panel" id="panel-detail-log">
+  <div class="detail-page">
+    <div class="detail-titlebar">주문 상세</div>
+    <div class="detail-url-bar"><span>🔍</span><span class="url-text">admin.example.com/orders/ORD-20260212-0041</span></div>
+    <div class="detail-body">
+      <h2>주문 상세</h2>
+      <div class="detail-info-line">주문번호 <strong>ORD-20260212-0041</strong> · 주문일 2026-02-12 10:30 · 결제일 2026-02-12 10:30</div>
+      <div class="detail-section">
+        <div class="detail-section-title">주문 상품</div>
+        <table class="detail-table">
+          <thead><tr><th><input type="checkbox"></th><th>상품번호</th><th>상품명</th><th>옵션</th><th>수량</th><th>상품금액</th><th>할인</th><th>결제금액</th></tr></thead>
+          <tbody><tr>
+            <td><input type="checkbox" checked></td>
+            <td style="font-size:11px">PRD-100001</td>
+            <td class="text-left" style="font-size:11px;white-space:normal;max-width:250px">브랜드A 미니 숄더백 블랙 레더</td>
+            <td>one size</td><td>1</td><td>1,250,000</td><td>-70,000</td><td>1,180,000</td>
+          </tr></tbody>
+        </table>
+      </div>
+      <div class="detail-actions">
+        <button class="action-btn">주문 취소</button>
+        <button class="action-btn">반품 접수</button>
+        <button class="action-btn">송장 등록</button>
+        <button class="action-btn">메모 추가</button>
+      </div>
+      <div class="sep"></div>
+      <div class="callout">물류팀 뷰 — CS 문의가 들어와서 답변이 필요한 상태</div>
+      <div class="callout-section">
+        <div class="inquiry-section">
+          <div class="inquiry-section-header">
+            <div class="inquiry-section-title"><span class="dot-anim"></span> 물류팀 문의</div>
+            <span class="inquiry-status-tag tag-open">답변 필요</span>
+          </div>
+          <div class="inquiry-body">
+            <button class="inquiry-history-toggle" onclick="var el=this.nextElementSibling;el.style.display=el.style.display==='none'?'block':'none';this.textContent=el.style.display==='none'?'▸ 이전 문의 이력 (1건)':'▾ 이전 문의 이력 (1건)'">▸ 이전 문의 이력 (1건)</button>
+            <div style="display:none;margin-bottom:12px;opacity:.6">
+              <div class="inquiry-msg from-cs">
+                <div class="inquiry-msg-meta"><span class="role-cs">CS 김하늘</span> · 2026-02-10 14:20</div>
+                이 상품 입고 예정일 확인 부탁드립니다.
+              </div>
+              <div class="inquiry-msg from-logistics">
+                <div class="inquiry-msg-meta"><span class="role-log">물류 박준혁</span> · 2026-02-10 15:05 · <span style="color:var(--green)">✓ 처리완료</span></div>
+                2/11 오후 입고 예정입니다.
+              </div>
+            </div>
+            <div style="margin-bottom:14px">
+              <div class="inquiry-msg from-cs">
+                <div class="inquiry-msg-meta"><span class="role-cs">CS 이서윤</span> · 2026-02-12 09:15</div>
+                고객이 검수 진행 상황 문의하셨습니다. 현재 검수 단계가 어디까지 진행되었는지, 예상 완료일 확인 부탁드려요!
+              </div>
+            </div>
+            <div class="inquiry-input-row">
+              <textarea class="inquiry-textarea" placeholder="답변을 입력하세요..."></textarea>
+              <button class="btn-send btn-send-reply">답변 보내기</button>
+            </div>
+            <div class="inquiry-footer">
+              <button class="btn-resolve">✓ 처리 완료</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="sep"></div>
+      <div class="detail-section">
+        <div class="detail-section-title">결제 정보</div>
+        <div class="detail-kv-grid">
+          <div class="detail-kv"><span class="k">상품합계</span><span class="v">1,250,000원</span></div>
+          <div class="detail-kv"><span class="k">할인</span><span class="v">-70,000원</span></div>
+          <div class="detail-kv"><span class="k">배송비</span><span class="v" style="color:var(--blue)">+ 0원</span></div>
+          <div class="detail-kv"><span class="k">최종 결제금액</span><span class="v" style="color:var(--red)">1,180,000원</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ========================================= -->
+<!-- PANEL D: 감정서비스 주문관리 리스팅          -->
+<!-- ========================================= -->
+<div class="panel" id="panel-resale">
+  <div class="listing-header"><div class="listing-title">감정서비스 주문관리</div></div>
+
+  <div class="listing-toolbar">
+    <select class="toolbar-select"><option>전체 상태</option></select>
+    <select class="toolbar-select"><option>전체 브랜드</option></select>
+    <button class="toolbar-btn">엑셀 다운로드</button>
+    <button class="toolbar-btn inquiry-filter"><span class="dot-mini"></span>미답변 문의만 보기 (2)</button>
+    <span class="annotation-inline">← NEW</span>
+    <span class="count-label">16,525건</span>
+  </div>
+
+  <div class="order-table-wrap">
+    <table class="order-table" style="min-width:1000px">
+      <thead>
+        <tr>
+          <th style="width:30px"><input type="checkbox"></th>
+          <th style="width:70px">No</th>
+          <th>접수번호</th>
+          <th>접수일시</th>
+          <th>브랜드</th>
+          <th style="min-width:180px">상품명</th>
+          <th>옵션</th>
+          <th>감정상태</th>
+          <th>신청자</th>
+          <th>연락처</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="has-dot" style="cursor:pointer">
+          <td><input type="checkbox"></td>
+          <td><div class="no-cell" style="position:relative"><span class="annotation-badge">← 빨간 닷</span><span class="red-dot"></span> 16525</div></td>
+          <td><span class="order-link">AP-20260212-0041</span></td>
+          <td>2026-02-12<br>10:22</td>
+          <td>브랜드F</td>
+          <td class="text-left" style="white-space:normal;font-size:11px;line-height:1.5">골드 로고 반지갑</td>
+          <td>One Size</td>
+          <td><span class="status-tag st-pending">입고대기</span></td>
+          <td>조유자</td>
+          <td>010-2324-****</td>
+        </tr>
+        <tr class="has-dot" style="cursor:pointer">
+          <td><input type="checkbox"></td>
+          <td><div class="no-cell"><span class="red-dot"></span> 16524</div></td>
+          <td><span class="order-link">AP-20260212-0039</span></td>
+          <td>2026-02-12<br>09:48</td>
+          <td>브랜드G</td>
+          <td class="text-left" style="white-space:normal;font-size:11px;line-height:1.5">카프스킨 블랙 토트 숄더백</td>
+          <td>one size</td>
+          <td><span class="status-tag st-inspect">감정중</span></td>
+          <td>신민석</td>
+          <td>070-4244-****</td>
+        </tr>
+        <tr>
+          <td><input type="checkbox"></td>
+          <td>16523</td>
+          <td><span class="order-link">AP-20260211-0038</span></td>
+          <td>2026-02-11<br>15:30</td>
+          <td>브랜드H</td>
+          <td class="text-left" style="white-space:normal;font-size:11px;line-height:1.5">미니 체인 플랩백 블랙</td>
+          <td>one size</td>
+          <td><span class="status-tag st-done">감정완료</span></td>
+          <td>박소영</td>
+          <td>010-8812-****</td>
+        </tr>
+        <tr>
+          <td><input type="checkbox"></td>
+          <td>16522</td>
+          <td><span class="order-link">AP-20260211-0036</span></td>
+          <td>2026-02-11<br>11:15</td>
+          <td>브랜드I</td>
+          <td class="text-left" style="white-space:normal;font-size:11px;line-height:1.5">오토매틱 36mm 실버 다이얼</td>
+          <td>—</td>
+          <td><span class="status-tag st-done">감정완료</span></td>
+          <td>강도현</td>
+          <td>010-5531-****</td>
+        </tr>
+        <tr>
+          <td><input type="checkbox"></td>
+          <td>16521</td>
+          <td><span class="order-link">AP-20260210-0034</span></td>
+          <td>2026-02-10<br>16:40</td>
+          <td>브랜드J</td>
+          <td class="text-left" style="white-space:normal;font-size:11px;line-height:1.5">클래식 버클 레더 벨트 블랙</td>
+          <td>85</td>
+          <td><span class="status-tag st-done">감정완료</span></td>
+          <td>윤서연</td>
+          <td>010-9923-****</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+
+<script>
+function showPanel(id){
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  const m={'listing':0,'detail-cs':1,'detail-log':2,'resale':3};
+  document.querySelectorAll('.nav-tab')[m[id]].classList.add('active');
+  document.getElementById('panel-'+(id==='resale'?'resale':id)).classList.add('active');
+}
+</script>
+</body>
+</html>
